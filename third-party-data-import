@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HubSpot 第三方数据线索清洗工具</title>
+  <!-- Tailwind CSS 快速样式支持 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS 用于解析与生成 Excel/CSV 文件 -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body class="bg-slate-50 min-h-screen p-6 text-slate-800">
+  <div class="max-w-3xl mx-auto bg-white rounded-xl shadow-md p-8 border border-slate-100">
+    
+    <!-- 头部说明 -->
+    <h1 class="text-2xl font-bold text-slate-900 mb-2">HubSpot 第三方数据线索导入处理</h1>
+    <p class="text-sm text-slate-500 mb-6">上传线索数据，自动校验并追加 HubSpot 必填字段，导出标准格式。</p>
+
+    <!-- 表单配置区 -->
+    <div class="space-y-5 bg-slate-50 p-5 rounded-lg border border-slate-200 mb-6">
+      
+      <!-- 1. 国家信息配置 -->
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-2">1. 国家信息范围</label>
+        <div class="flex items-center space-x-6 mb-3">
+          <label class="inline-flex items-center cursor-pointer">
+            <input type="radio" name="countryScope" value="single" checked onchange="toggleCountryScope()" class="text-blue-600 focus:ring-blue-500">
+            <span class="ml-2 text-sm text-slate-700">单个国家</span>
+          </label>
+          <label class="inline-flex items-center cursor-pointer">
+            <input type="radio" name="countryScope" value="multiple" onchange="toggleCountryScope()" class="text-blue-600 focus:ring-blue-500">
+            <span class="ml-2 text-sm text-slate-700">涉及多个国家</span>
+          </label>
+        </div>
+
+        <!-- 单国家下拉选框 -->
+        <div id="singleCountryBox">
+          <select id="countrySelect" class="w-full border border-slate-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">-- 请选择 Hubspot 标准国家名称 --</option>
+            <option value="United States">United States</option>
+            <option value="United Kingdom">United Kingdom</option>
+            <option value="China">China</option>
+            <option value="Germany">Germany</option>
+            <option value="France">France</option>
+            <option value="Japan">Japan</option>
+            <option value="Australia">Australia</option>
+            <option value="Brazil">Brazil</option>
+            <!-- 在此处可继续扩展或替换为您提供的 HubSpot 国家名称列表 -->
+          </select>
+        </div>
+      </div>
+
+      <!-- 2. 来源信息配置 -->
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1">2. 第三方平台名称 (Source details)</label>
+        <div class="flex items-center space-x-2">
+          <span class="text-sm bg-slate-200 text-slate-600 px-3 py-2 rounded-l-md border border-r-0 border-slate-300 select-none">Third Party Database_</span>
+          <input type="text" id="platformName" placeholder="例如: ZoomInfo / Apollo" class="flex-1 border border-slate-300 rounded-r-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+      </div>
+    </div>
+
+    <!-- 文件上传与处理区 -->
+    <div class="border-2 border-dashed border-slate-300 rounded-lg p-6 text-center hover:border-blue-500 transition-colors mb-6">
+      <input type="file" id="fileInput" accept=".csv, .xlsx, .xls" class="hidden" onchange="handleFileSelect(event)">
+      <label for="fileInput" class="cursor-pointer flex flex-col items-center">
+        <svg class="w-10 h-10 text-slate-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+        <span class="text-sm font-medium text-blue-600">点击上传文件</span>
+        <span class="text-xs text-slate-400 mt-1">支持 .csv, .xlsx, .xls 格式文件</span>
+      </label>
+      <div id="fileName" class="text-xs text-slate-600 font-semibold mt-3"></div>
+    </div>
+
+    <!-- 操作按钮 -->
+    <button onclick="processAndExport()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg text-sm transition-colors shadow-sm">
+      处理并导出 Excel
+    </button>
+  </div>
+
+  <script>
+    let rawWorkbook = null;
+    let selectedFile = null;
+
+    // 切换单国家/多国家输入视图
+    function toggleCountryScope() {
+      const scope = document.querySelector('input[name="countryScope"]:checked').value;
+      const singleBox = document.getElementById('singleCountryBox');
+      singleBox.style.display = scope === 'single' ? 'block' : 'none';
+    }
+
+    // 读取选择的文件
+    function handleFileSelect(event) {
+      selectedFile = event.target.files[0];
+      if (selectedFile) {
+        document.getElementById('fileName').innerText = `已选择文件: ${selectedFile.name}`;
+      }
+    }
+
+    // 核心处理与导出函数
+    function processAndExport() {
+      // 1. 验证：多国家逻辑拦截
+      const countryScope = document.querySelector('input[name="countryScope"]:checked').value;
+      if (countryScope === 'multiple') {
+        alert('麻烦手动补充好国家信息，再来尝试');
+        return;
+      }
+
+      // 2. 验证：单国家下拉选择
+      const countrySelect = document.getElementById('countrySelect').value;
+      if (!countrySelect) {
+        alert('请选择 Hubspot 标准国家名称！');
+        return;
+      }
+
+      // 3. 验证：平台名称必填
+      const platformName = document.getElementById('platformName').value.trim();
+      if (!platformName) {
+        alert('请输入第三方平台名称！');
+        return;
+      }
+
+      // 4. 验证：文件上传
+      if (!selectedFile) {
+        alert('请先选择要上传的 CSV 或 Excel 文件！');
+        return;
+      }
+
+      // 5. 使用 SheetJS 读取文件内容
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        
+        // 默认处理第一个工作表 (Sheet)
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+
+        // 解析为 JSON，header: 1 保证获取包含表头在内的二维数组
+        const sheetData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+        if (sheetData.length === 0) {
+          alert('文件内容为空！');
+          return;
+        }
+
+        // 提取原表头（原始列）
+        const originalHeaders = sheetData[0];
+
+        // 定义要新增的 3 个必要字段 Label
+        const newHeaders = ['Country', 'Hytera Customer Type', 'Source details'];
+        
+        // 拼接导出表头：原上传列 + 紧跟新增必要列
+        const finalHeaders = [...originalHeaders, ...newHeaders];
+
+        // 构建数据行
+        const formattedData = [finalHeaders];
+        const customerTypeValue = 'Third Party Data Base';
+        const sourceDetailsValue = `Third Party Database_${platformName}`;
+
+        for (let i = 1; i < sheetData.length; i++) {
+          const row = sheetData[i];
+          // 如果是空行则跳过
+          if (!row || row.length === 0) continue;
+
+          // 保持原列的数据与顺序，右侧补齐新增的 3 个必要字段
+          const newRow = [...row];
+          
+          // 确保原列数组长度补齐（避免原数据某行末尾留空导致的对齐偏移）
+          while (newRow.length < originalHeaders.length) {
+            newRow.push('');
+          }
+
+          // 紧跟追加 3 个字段值
+          newRow.push(countrySelect);
+          newRow.push(customerTypeValue);
+          newRow.push(sourceDetailsValue);
+
+          formattedData.push(newRow);
+        }
+
+        // 生成新工作表并导出为 Excel (.xlsx)
+        const newWorksheet = XLSX.utils.aoa_to_sheet(formattedData);
+        const newWorkbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(newWorkbook, newWorksheet, 'Cleaned_Data');
+
+        // 生成带时间戳的文件名导出
+        const exportFileName = `HubSpot_Import_${platformName}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+        XLSX.writeFile(newWorkbook, exportFileName);
+      };
+
+      reader.readAsArrayBuffer(selectedFile);
+    }
+  </script>
+</body>
+</html>
