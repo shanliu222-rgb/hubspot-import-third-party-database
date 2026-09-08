@@ -39,15 +39,17 @@
         </p>
       </div>
 
-      <!-- 2. Hytera Customer Type 选择区 -->
+      <!-- 2. Hytera Customer Type 选择区 (纯净值 + 独立下方备注) -->
       <div>
         <label class="block text-sm font-medium text-slate-700 mb-1" id="uiCustomerTypeLabel">2. Hytera Customer Type (客户类型)</label>
-        <select id="customerTypeSelect" class="w-full border border-slate-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+        <select id="customerTypeSelect" onchange="updateCustomerTypeNote()" class="w-full border border-slate-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
           <option value="" id="uiCustomerTypeDefault">-- 请选择客户类型 --</option>
-          <option value="Hytera Existing Customer">Hytera Existing Customer (Dealer / Distributor / Partner)</option>
-          <option value="Potential Contact">Potential Contact (Not Dealer / Distributor / Partner)</option>
+          <option value="Hytera Existing Customer">Hytera Existing Customer</option>
+          <option value="Potential Contact">Potential Contact</option>
           <option value="Third Party Data Base">Third Party Data Base</option>
         </select>
+        <!-- 下方动态提示区域 -->
+        <p class="text-xs text-slate-500 mt-1.5 hidden" id="customerTypeNote"></p>
       </div>
 
       <!-- 3. Source Details 组合配置区 -->
@@ -114,6 +116,19 @@
       "Uzbekistan", "Vanuatu", "Vietnam", "Yemen", "Zambia", "Zimbabwe"
     ];
 
+    const customerTypeNotes = {
+      zh: {
+        "Hytera Existing Customer": "备注: Dealer or Distributor or Partner",
+        "Potential Contact": "备注: Contact: not Dealer or Distributor or Partner",
+        "Third Party Data Base": ""
+      },
+      en: {
+        "Hytera Existing Customer": "Note: Dealer or Distributor or Partner",
+        "Potential Contact": "Note: Contact: not Dealer or Distributor or Partner",
+        "Third Party Data Base": ""
+      }
+    };
+
     const translations = {
       zh: {
         title: "HubSpot 数据线索导入处理工具",
@@ -175,6 +190,21 @@
       });
     }
 
+    // 更新 Customer Type 的独立备注文本
+    function updateCustomerTypeNote() {
+      const val = document.getElementById('customerTypeSelect').value;
+      const noteElem = document.getElementById('customerTypeNote');
+      const noteText = customerTypeNotes[currentLang][val];
+
+      if (noteText) {
+        noteElem.innerText = noteText;
+        noteElem.classList.remove('hidden');
+      } else {
+        noteElem.innerText = '';
+        noteElem.classList.add('hidden');
+      }
+    }
+
     function updateSourceDetailPlaceholder() {
       const sourceType = document.getElementById('sourceTypeSelect').value;
       const input = document.getElementById('platformName');
@@ -214,6 +244,7 @@
       }
 
       initCountrySelect();
+      updateCustomerTypeNote();
       updateSourceDetailPlaceholder();
 
       if (selectedFile) {
@@ -283,7 +314,6 @@
         const finalHeaders = [...originalHeaders, ...newHeaders];
         const formattedData = [finalHeaders];
 
-        // 拼接 Source Details：分类 + "_" + 具体来源
         const customerTypeValue = customerTypeSelect;
         const sourceDetailsValue = `${sourceType}_${platformName}`;
 
@@ -309,7 +339,6 @@
         const newWorkbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(newWorkbook, newWorksheet, 'Cleaned_Data');
 
-        // 文件命名格式：O/S_ 加 Source Details 信息
         const exportFileName = `O/S_${sourceDetailsValue}.xlsx`;
         XLSX.writeFile(newWorkbook, exportFileName);
       };
