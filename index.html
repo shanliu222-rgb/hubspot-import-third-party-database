@@ -25,26 +25,19 @@
     <!-- 表单配置区 -->
     <div class="space-y-5 bg-slate-50 p-5 rounded-lg border border-slate-200 mb-6">
       
-      <!-- 1. 国家信息配置 -->
+      <!-- 1. 国家信息配置 (纯下拉选择 + 多个国家提示) -->
       <div>
-        <label class="block text-sm font-medium text-slate-700 mb-2" id="uiCountryLabel">1. 国家信息范围</label>
-        <div class="flex items-center space-x-6 mb-3">
-          <label class="inline-flex items-center cursor-pointer">
-            <input type="radio" name="countryScope" value="single" checked onchange="toggleCountryScope()" class="text-blue-600 focus:ring-blue-500">
-            <span class="ml-2 text-sm text-slate-700" id="uiSingleCountry">单个国家</span>
-          </label>
-          <label class="inline-flex items-center cursor-pointer">
-            <input type="radio" name="countryScope" value="multiple" onchange="toggleCountryScope()" class="text-blue-600 focus:ring-blue-500">
-            <span class="ml-2 text-sm text-slate-700" id="uiMultipleCountry">涉及多个国家</span>
-          </label>
-        </div>
-
-        <!-- 单国家下拉选框（使用你提供的完整txt国家名单） -->
-        <div id="singleCountryBox">
-          <select id="countrySelect" class="w-full border border-slate-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <option value="" id="uiCountryDefault">-- 请选择 Hubspot 标准国家名称 --</option>
-          </select>
-        </div>
+        <label class="block text-sm font-medium text-slate-700 mb-1" id="uiCountryLabel">1. 国家信息 (Country/Region)</label>
+        <select id="countrySelect" class="w-full border border-slate-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+          <option value="" id="uiCountryDefault">-- 请选择 Hubspot 标准国家名称 --</option>
+        </select>
+        <!-- 多个国家提醒 -->
+        <p class="text-xs text-amber-600 mt-2 flex items-center" id="uiCountryNote">
+          <svg class="w-4 h-4 mr-1 inline-block flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+          </svg>
+          <span>提示：若文件包含多个国家，请提前在原始表格中写好 Country 列，系统将自动保留原表格国家信息。</span>
+        </p>
       </div>
 
       <!-- 2. 来源信息配置 -->
@@ -75,7 +68,7 @@
   </div>
 
   <script>
-    // 您提供的 txt 完整 Hubspot 国家/地区列表
+    // 完整 Hubspot 国家/地区列表
     const countryList = [
       "Afghanistan", "Algeria", "Angola", "Armenia", "Australia", "Azerbaijan", "Bahrain", 
       "Bangladesh", "Belarus", "Benin", "Bhutan", "Botswana", "Brazil", "Brunei", 
@@ -104,17 +97,15 @@
       zh: {
         title: "HubSpot 第三方数据线索导入处理",
         subtitle: "上传线索数据，自动校验并追加 HubSpot 必填字段，导出标准格式。",
-        countryLabel: "1. 国家信息范围",
-        singleCountry: "单个国家",
-        multipleCountry: "涉及多个国家",
+        countryLabel: "1. 国家信息 (Country/Region)",
         countryDefault: "-- 请选择 Hubspot 标准国家名称 --",
+        countryNote: "提示：若文件包含多个国家，请提前在原始表格中写好 Country 列，系统将自动保留原表格国家信息。",
         sourceLabel: "2. 第三方平台名称 (Source details)",
         sourcePlaceholder: "例如: ZoomInfo / Apollo",
         uploadBtn: "点击上传文件",
         uploadHint: "支持 .csv, .xlsx, .xls 格式文件",
         exportBtn: "处理并导出 Excel",
-        msgMultiple: "麻烦手动补充好国家信息，再来尝试",
-        msgSelectCountry: "请选择 Hubspot 标准国家名称！",
+        msgSelectCountry: "请选择 Hubspot 标准国家名称，或确保上传文件内包含 Country 列！",
         msgEnterPlatform: "请输入第三方平台名称！",
         msgSelectFile: "请先选择要上传的 CSV 或 Excel 文件！",
         msgEmptyFile: "文件内容为空！",
@@ -123,17 +114,15 @@
       en: {
         title: "HubSpot Third-Party Data Import Processor",
         subtitle: "Upload leads, automatically validate & append required HubSpot properties, export standardized format.",
-        countryLabel: "1. Country/Region Scope",
-        singleCountry: "Single Country",
-        multipleCountry: "Multiple Countries",
+        countryLabel: "1. Country/Region",
         countryDefault: "-- Select HubSpot Standard Country Name --",
+        countryNote: "Note: If your file contains multiple countries, please ensure the Country column is filled in your file beforehand; existing country data will be preserved.",
         sourceLabel: "2. Third-Party Platform Name (Source details)",
         sourcePlaceholder: "e.g., ZoomInfo / Apollo",
         uploadBtn: "Click to Upload File",
         uploadHint: "Supports .csv, .xlsx, .xls formats",
         exportBtn: "Process and Export Excel",
-        msgMultiple: "Please manually add the country information to your file before trying again.",
-        msgSelectCountry: "Please select a standard HubSpot country name!",
+        msgSelectCountry: "Please select a standard HubSpot country name, or ensure your uploaded file contains a Country column!",
         msgEnterPlatform: "Please enter the third-party platform name!",
         msgSelectFile: "Please select a CSV or Excel file to upload first!",
         msgEmptyFile: "The uploaded file is empty!",
@@ -147,7 +136,6 @@
     // 初始化国家下拉框选项
     function initCountrySelect() {
       const select = document.getElementById('countrySelect');
-      // 保留默认提示项
       select.innerHTML = `<option value="">${translations[currentLang].countryDefault}</option>`;
       countryList.forEach(country => {
         const option = document.createElement('option');
@@ -165,15 +153,13 @@
       document.getElementById('uiTitle').innerText = t.title;
       document.getElementById('uiSubtitle').innerText = t.subtitle;
       document.getElementById('uiCountryLabel').innerText = t.countryLabel;
-      document.getElementById('uiSingleCountry').innerText = t.singleCountry;
-      document.getElementById('uiMultipleCountry').innerText = t.multipleCountry;
+      document.querySelector('#uiCountryNote span').innerText = t.countryNote;
       document.getElementById('uiSourceLabel').innerText = t.sourceLabel;
       document.getElementById('platformName').placeholder = t.sourcePlaceholder;
       document.getElementById('uiUploadBtn').innerText = t.uploadBtn;
       document.getElementById('uiUploadHint').innerText = t.uploadHint;
       document.getElementById('uiExportBtn').innerText = t.exportBtn;
 
-      // 更新按钮样式
       if (lang === 'zh') {
         document.getElementById('btnZh').className = "px-3 py-1 text-xs font-semibold rounded-l-md bg-blue-600 text-white border border-blue-600";
         document.getElementById('btnEn').className = "px-3 py-1 text-xs font-semibold rounded-r-md bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200";
@@ -182,19 +168,11 @@
         document.getElementById('btnEn').className = "px-3 py-1 text-xs font-semibold rounded-r-md bg-blue-600 text-white border border-blue-600";
       }
 
-      // 重新渲染国家下拉框组件
       initCountrySelect();
 
-      // 如果已选择文件，同步更新文字提示
       if (selectedFile) {
         document.getElementById('fileName').innerText = `${t.selectedFilePrefix}${selectedFile.name}`;
       }
-    }
-
-    function toggleCountryScope() {
-      const scope = document.querySelector('input[name="countryScope"]:checked').value;
-      const singleBox = document.getElementById('singleCountryBox');
-      singleBox.style.display = scope === 'single' ? 'block' : 'none';
     }
 
     function handleFileSelect(event) {
@@ -204,23 +182,12 @@
       }
     }
 
-    // 核心导出逻辑
+    // 核心处理逻辑
     function processAndExport() {
       const t = translations[currentLang];
-      const countryScope = document.querySelector('input[name="countryScope"]:checked').value;
-
-      if (countryScope === 'multiple') {
-        alert(t.msgMultiple);
-        return;
-      }
-
       const countrySelect = document.getElementById('countrySelect').value;
-      if (!countrySelect) {
-        alert(t.msgSelectCountry);
-        return;
-      }
-
       const platformName = document.getElementById('platformName').value.trim();
+
       if (!platformName) {
         alert(t.msgEnterPlatform);
         return;
@@ -245,12 +212,27 @@
           return;
         }
 
-        const originalHeaders = sheetData[0];
-        // 追加的三个必填列 Label
-        const newHeaders = ['Country', 'Hytera Customer Type', 'Source details'];
-        const finalHeaders = [...originalHeaders, ...newHeaders];
+        const originalHeaders = sheetData[0] || [];
+        
+        // 检查原表格是否已经包含 Country 字段 (忽略大小写)
+        const hasCountryInFile = originalHeaders.some(h => String(h).trim().toLowerCase() === 'country');
 
+        // 如果原文件没有 Country 且页面也没选国家，提示拦截
+        if (!hasCountryInFile && !countrySelect) {
+          alert(t.msgSelectCountry);
+          return;
+        }
+
+        // 判断需要追加的必要字段
+        const newHeaders = [];
+        if (!hasCountryInFile) {
+          newHeaders.push('Country');
+        }
+        newHeaders.push('Hytera Customer Type', 'Source details');
+
+        const finalHeaders = [...originalHeaders, ...newHeaders];
         const formattedData = [finalHeaders];
+
         const customerTypeValue = 'Third Party Data Base';
         const sourceDetailsValue = `Third Party Database_${platformName}`;
 
@@ -263,7 +245,10 @@
             newRow.push('');
           }
 
-          newRow.push(countrySelect);
+          // 若原表格无 Country，才追加下拉框选中的国家
+          if (!hasCountryInFile) {
+            newRow.push(countrySelect);
+          }
           newRow.push(customerTypeValue);
           newRow.push(sourceDetailsValue);
 
@@ -281,7 +266,6 @@
       reader.readAsArrayBuffer(selectedFile);
     }
 
-    // 页面加载完成后初始化
     window.onload = function() {
       initCountrySelect();
     };
