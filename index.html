@@ -19,7 +19,7 @@
     </div>
 
     <!-- 头部说明 -->
-    <h1 class="text-2xl font-bold text-slate-900 mb-2" id="uiTitle">HubSpot 第三方数据线索导入处理</h1>
+    <h1 class="text-2xl font-bold text-slate-900 mb-2" id="uiTitle">HubSpot 数据线索导入处理工具</h1>
     <p class="text-sm text-slate-500 mb-6" id="uiSubtitle">上传线索数据，自动校验并追加 HubSpot 必填字段，导出标准格式。</p>
 
     <!-- 表单配置区 -->
@@ -29,7 +29,7 @@
       <div>
         <label class="block text-sm font-medium text-slate-700 mb-1" id="uiCountryLabel">1. 国家信息 (Country/Region)</label>
         <select id="countrySelect" class="w-full border border-slate-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
-          <option value="" id="uiCountryDefault">-- 请选择 Hubspot 标准国家名称 --</option>
+          <option value="" id="uiCountryDefault">-- 请选择 HubSpot 标准国家名称 --</option>
         </select>
         <p class="text-xs text-amber-600 mt-2 flex items-center" id="uiCountryNote">
           <svg class="w-4 h-4 mr-1 inline-block flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
@@ -39,14 +39,38 @@
         </p>
       </div>
 
-      <!-- 2. 来源信息配置 -->
+      <!-- 2. Hytera Customer Type 选择区 -->
       <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1" id="uiSourceLabel">2. 第三方平台名称 (Source details)</label>
-        <div class="flex items-center space-x-2">
-          <span class="text-sm bg-slate-200 text-slate-600 px-3 py-2 rounded-l-md border border-r-0 border-slate-300 select-none">Third Party Database_</span>
-          <input type="text" id="platformName" placeholder="例如: ZoomInfo / Apollo" class="flex-1 border border-slate-300 rounded-r-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <label class="block text-sm font-medium text-slate-700 mb-1" id="uiCustomerTypeLabel">2. Hytera Customer Type (客户类型)</label>
+        <select id="customerTypeSelect" class="w-full border border-slate-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+          <option value="" id="uiCustomerTypeDefault">-- 请选择客户类型 --</option>
+          <option value="Hytera Existing Customer">Hytera Existing Customer (Dealer / Distributor / Partner)</option>
+          <option value="Potential Contact">Potential Contact (Not Dealer / Distributor / Partner)</option>
+          <option value="Third Party Data Base">Third Party Data Base</option>
+        </select>
+      </div>
+
+      <!-- 3. Source Details 组合配置区 -->
+      <div>
+        <label class="block text-sm font-medium text-slate-700 mb-1" id="uiSourceLabel">3. 来源详情配置 (Source Details)</label>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- 3.1 来源类型 (Source) -->
+          <div>
+            <label class="block text-xs text-slate-500 mb-1" id="uiSourceTypeLabel">来源分类 (Source)</label>
+            <select id="sourceTypeSelect" onchange="updateSourceDetailPlaceholder()" class="w-full border border-slate-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+              <option value="Third Party Data Base">Third Party Data Base</option>
+              <option value="Name card from sales">Name card from sales</option>
+              <option value="Staff">Staff</option>
+            </select>
+          </div>
+          <!-- 3.2 具体的来源名称 -->
+          <div>
+            <label class="block text-xs text-slate-500 mb-1" id="uiSourceDetailLabel">具体来源 (Specific Source)</label>
+            <input type="text" id="platformName" placeholder="例如: ZoomInfo / Apollo" class="w-full border border-slate-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
         </div>
       </div>
+
     </div>
 
     <!-- 文件上传与处理区 -->
@@ -92,36 +116,44 @@
 
     const translations = {
       zh: {
-        title: "HubSpot 第三方数据线索导入处理",
+        title: "HubSpot 数据线索导入处理工具",
         subtitle: "上传线索数据，自动校验并追加 HubSpot 必填字段，导出标准格式。",
         countryLabel: "1. 国家信息 (Country/Region)",
-        countryDefault: "-- 请选择 Hubspot 标准国家名称 --",
+        countryDefault: "-- 请选择 HubSpot 标准国家名称 --",
         countryNote: "提示：若文件包含多个国家，请提前在原始表格中写好 Country 列，系统将自动保留原表格国家信息。",
-        sourceLabel: "2. 第三方平台名称 (Source details)",
-        sourcePlaceholder: "例如: ZoomInfo / Apollo",
+        customerTypeLabel: "2. Hytera Customer Type (客户类型)",
+        customerTypeDefault: "-- 请选择客户类型 --",
+        sourceLabel: "3. 来源详情配置 (Source Details)",
+        sourceTypeLabel: "来源分类 (Source)",
+        sourceDetailLabel: "具体来源 (Specific Source)",
         uploadBtn: "点击上传文件",
         uploadHint: "支持 .csv, .xlsx, .xls 格式文件",
         exportBtn: "处理并导出 Excel",
-        msgSelectCountry: "请选择 Hubspot 标准国家名称，或确保上传文件内包含 Country 列！",
-        msgEnterPlatform: "请输入第三方平台名称！",
+        msgSelectCountry: "请选择 HubSpot 标准国家名称，或确保上传文件内包含 Country 列！",
+        msgSelectCustomerType: "请选择 Hytera Customer Type！",
+        msgEnterPlatform: "请输入具体的来源名称（如平台名称/销售名称/部门名称）！",
         msgSelectFile: "请先选择要上传的 CSV 或 Excel 文件！",
         msgEmptyFile: "文件内容为空！",
         selectedFilePrefix: "已选择文件: ",
         msgUploadSuccess: "文件上传成功！\n当前文件："
       },
       en: {
-        title: "HubSpot Third-Party Data Import Processor",
+        title: "HubSpot Lead Data Import Processor",
         subtitle: "Upload leads, automatically validate & append required HubSpot properties, export standardized format.",
         countryLabel: "1. Country/Region",
         countryDefault: "-- Select HubSpot Standard Country Name --",
         countryNote: "Note: If your file contains multiple countries, please ensure the Country column is filled in your file beforehand; existing country data will be preserved.",
-        sourceLabel: "2. Third-Party Platform Name (Source details)",
-        sourcePlaceholder: "e.g., ZoomInfo / Apollo",
+        customerTypeLabel: "2. Hytera Customer Type",
+        customerTypeDefault: "-- Select Customer Type --",
+        sourceLabel: "3. Source Details Configuration",
+        sourceTypeLabel: "Source Category (Source)",
+        sourceDetailLabel: "Specific Source Detail",
         uploadBtn: "Click to Upload File",
         uploadHint: "Supports .csv, .xlsx, .xls formats",
         exportBtn: "Process and Export Excel",
         msgSelectCountry: "Please select a standard HubSpot country name, or ensure your uploaded file contains a Country column!",
-        msgEnterPlatform: "Please enter the third-party platform name!",
+        msgSelectCustomerType: "Please select a Hytera Customer Type!",
+        msgEnterPlatform: "Please enter specific source details (e.g., platform name / sales name / department)!",
         msgSelectFile: "Please select a CSV or Excel file to upload first!",
         msgEmptyFile: "The uploaded file is empty!",
         selectedFilePrefix: "Selected File: ",
@@ -143,6 +175,19 @@
       });
     }
 
+    function updateSourceDetailPlaceholder() {
+      const sourceType = document.getElementById('sourceTypeSelect').value;
+      const input = document.getElementById('platformName');
+      
+      if (sourceType === 'Third Party Data Base') {
+        input.placeholder = currentLang === 'zh' ? '例如: ZoomInfo / Apollo' : 'e.g., ZoomInfo / Apollo';
+      } else if (sourceType === 'Name card from sales') {
+        input.placeholder = currentLang === 'zh' ? '例如: 张三 / Sales Name' : 'e.g., John Doe (Sales Name)';
+      } else if (sourceType === 'Staff') {
+        input.placeholder = currentLang === 'zh' ? '例如: 市场部 / HR Team' : 'e.g., Marketing / HR Team';
+      }
+    }
+
     function setLanguage(lang) {
       currentLang = lang;
       const t = translations[lang];
@@ -151,8 +196,11 @@
       document.getElementById('uiSubtitle').innerText = t.subtitle;
       document.getElementById('uiCountryLabel').innerText = t.countryLabel;
       document.querySelector('#uiCountryNote span').innerText = t.countryNote;
+      document.getElementById('uiCustomerTypeLabel').innerText = t.customerTypeLabel;
+      document.getElementById('uiCustomerTypeDefault').innerText = t.customerTypeDefault;
       document.getElementById('uiSourceLabel').innerText = t.sourceLabel;
-      document.getElementById('platformName').placeholder = t.sourcePlaceholder;
+      document.getElementById('uiSourceTypeLabel').innerText = t.sourceTypeLabel;
+      document.getElementById('uiSourceDetailLabel').innerText = t.sourceDetailLabel;
       document.getElementById('uiUploadBtn').innerText = t.uploadBtn;
       document.getElementById('uiUploadHint').innerText = t.uploadHint;
       document.getElementById('uiExportBtn').innerText = t.exportBtn;
@@ -166,6 +214,7 @@
       }
 
       initCountrySelect();
+      updateSourceDetailPlaceholder();
 
       if (selectedFile) {
         document.getElementById('fileName').innerText = `${t.selectedFilePrefix}${selectedFile.name}`;
@@ -177,8 +226,6 @@
       if (selectedFile) {
         const t = translations[currentLang];
         document.getElementById('fileName').innerHTML = `<span class="text-green-600 font-bold">✔</span> ${t.selectedFilePrefix}${selectedFile.name}`;
-        
-        // 新增：上传成功的弹窗提示
         alert(`${t.msgUploadSuccess}${selectedFile.name}`);
       }
     }
@@ -186,7 +233,14 @@
     function processAndExport() {
       const t = translations[currentLang];
       const countrySelect = document.getElementById('countrySelect').value;
+      const customerTypeSelect = document.getElementById('customerTypeSelect').value;
+      const sourceType = document.getElementById('sourceTypeSelect').value;
       const platformName = document.getElementById('platformName').value.trim();
+
+      if (!customerTypeSelect) {
+        alert(t.msgSelectCustomerType);
+        return;
+      }
 
       if (!platformName) {
         alert(t.msgEnterPlatform);
@@ -229,8 +283,9 @@
         const finalHeaders = [...originalHeaders, ...newHeaders];
         const formattedData = [finalHeaders];
 
-        const customerTypeValue = 'Third Party Data Base';
-        const sourceDetailsValue = `Third Party Database_${platformName}`;
+        // 拼接 Source Details：分类 + "_" + 具体来源
+        const customerTypeValue = customerTypeSelect;
+        const sourceDetailsValue = `${sourceType}_${platformName}`;
 
         for (let i = 1; i < sheetData.length; i++) {
           const row = sheetData[i];
@@ -254,7 +309,7 @@
         const newWorkbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(newWorkbook, newWorksheet, 'Cleaned_Data');
 
-        // 修改：将导出文件名替换为 O/S_ 加 source details 信息
+        // 文件命名格式：O/S_ 加 Source Details 信息
         const exportFileName = `O/S_${sourceDetailsValue}.xlsx`;
         XLSX.writeFile(newWorkbook, exportFileName);
       };
@@ -264,6 +319,7 @@
 
     window.onload = function() {
       initCountrySelect();
+      updateSourceDetailPlaceholder();
     };
   </script>
 </body>
