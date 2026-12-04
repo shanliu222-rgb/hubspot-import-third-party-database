@@ -35,7 +35,7 @@
           <svg class="w-4 h-4 mr-1 inline-block flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
             <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
           </svg>
-          <span>提示：若文件包含多个国家，请提前在原始表格中写好 Country 列，系统将自动保留原表格国家信息。</span>
+          <span>提示：若文件包含多个国家，请提前在原始表格中写好 Country 或 Country/Region 列，系统将自动保留原表格国家信息。</span>
         </p>
       </div>
 
@@ -135,7 +135,7 @@
         subtitle: "上传线索数据，自动校验并追加 HubSpot 必填字段，导出标准格式。",
         countryLabel: "1. 国家信息 (Country/Region)",
         countryDefault: "-- 请选择 HubSpot 标准国家名称 --",
-        countryNote: "提示：若文件包含多个国家，请提前在原始表格中写好 Country 列，系统将自动保留原表格国家信息。",
+        countryNote: "提示：若文件包含多个国家，请提前在原始表格中写好 Country 或 Country/Region 列，系统将自动保留原表格国家信息。",
         customerTypeLabel: "2. Hytera Customer Type (客户类型)",
         customerTypeDefault: "-- 请选择客户类型 --",
         sourceLabel: "3. 来源详情配置 (Source Details)",
@@ -144,7 +144,7 @@
         uploadBtn: "点击上传文件",
         uploadHint: "支持 .csv, .xlsx, .xls 格式文件",
         exportBtn: "处理并导出 Excel",
-        msgSelectCountry: "请选择 HubSpot 标准国家名称，或确保上传文件内包含 Country 列！",
+        msgSelectCountry: "请选择 HubSpot 标准国家名称，或确保上传文件内包含 Country / Country/Region 列！",
         msgSelectCustomerType: "请选择 Hytera Customer Type！",
         msgEnterPlatform: "请输入具体的来源名称（如平台名称/销售名称/部门名称）！",
         msgSelectFile: "请先选择要上传的 CSV 或 Excel 文件！",
@@ -157,7 +157,7 @@
         subtitle: "Upload leads, automatically validate & append required HubSpot properties, export standardized format.",
         countryLabel: "1. Country/Region",
         countryDefault: "-- Select HubSpot Standard Country Name --",
-        countryNote: "Note: If your file contains multiple countries, please ensure the Country column is filled in your file beforehand; existing country data will be preserved.",
+        countryNote: "Note: If your file contains multiple countries, please ensure the Country or Country/Region column is filled in your file beforehand; existing country data will be preserved.",
         customerTypeLabel: "2. Hytera Customer Type",
         customerTypeDefault: "-- Select Customer Type --",
         sourceLabel: "3. Source Details Configuration",
@@ -166,7 +166,7 @@
         uploadBtn: "Click to Upload File",
         uploadHint: "Supports .csv, .xlsx, .xls formats",
         exportBtn: "Process and Export Excel",
-        msgSelectCountry: "Please select a standard HubSpot country name, or ensure your uploaded file contains a Country column!",
+        msgSelectCountry: "Please select a standard HubSpot country name, or ensure your uploaded file contains a Country or Country/Region column!",
         msgSelectCustomerType: "Please select a Hytera Customer Type!",
         msgEnterPlatform: "Please enter specific source details (e.g., platform name / sales name / department)!",
         msgSelectFile: "Please select a CSV or Excel file to upload first!",
@@ -297,12 +297,38 @@
           return;
         }
 
-        const originalHeaders = sheetData[0] || [];
-        const hasCountryInFile = originalHeaders.some(h => String(h).trim().toLowerCase() === 'country');
+        // 1. 找到第一个非空行作为表头，避免第一行为空行导致误判
+        const headerRowIndex = sheetData.findIndex(
+          row => Array.isArray(row) && row.some(cell => String(cell ?? '').trim() !== '')
+        );
+        if (headerRowIndex === -1) {
+          alert(t.msgEmptyFile);
+          return;
+        }
+
+        const originalHeaders = [...sheetData[headerRowIndex]];
+
+        // 2. 兼容 country、Country/Region 等常见列名
+        const validCountryHeaders = [
+          'country',
+          'country/region',
+          'country / region',
+          'country region',
+          '国家'
+        ];
+        const countryColIndex = originalHeaders.findIndex(h =>
+          validCountryHeaders.includes(String(h ?? '').trim().toLowerCase())
+        );
+        const hasCountryInFile = countryColIndex !== -1;
 
         if (!hasCountryInFile && !countrySelect) {
           alert(t.msgSelectCountry);
           return;
+        }
+
+        // 若原表已有国家列，将表头统一规范为标准的 Country
+        if (hasCountryInFile) {
+          originalHeaders[countryColIndex] = 'Country';
         }
 
         const newHeaders = [];
@@ -316,30 +342,55 @@
 
         const customerTypeValue = customerTypeSelect;
         const sourceDetailsValue = `${sourceType}_${platformName}`;
+        const invalidCountryRows = [];
 
-        for (let i = 1; i < sheetData.length; i++) {
+        // 3. 逐行处理数据，并检查原表国家列是否缺失或不符合标准列表
+        for (let i = headerRowIndex + 1; i < sheetData.length; i++) {
           const row = sheetData[i];
-          if (!row || row.length === 0) continue;
+          if (!Array.isArray(row) || row.every(cell => String(cell ?? '').trim() === '')) {
+            continue;
+          }
 
           const newRow = [...row];
           while (newRow.length < originalHeaders.length) {
             newRow.push('');
           }
 
-          if (!hasCountryInFile) {
+          if (hasCountryInFile) {
+            const rawCountry = String(newRow[countryColIndex] ?? '').trim();
+            const matchedCountry = countryList.find(
+              c => c.toLowerCase() === rawCountry.toLowerCase()
+            );
+
+            if (!rawCountry || !matchedCountry) {
+              invalidCountryRows.push(`第 ${i + 1} 行: "${rawCountry || '空值'}"`);
+            } else {
+              newRow[countryColIndex] = matchedCountry;
+            }
+          } else {
             newRow.push(countrySelect);
           }
+
           newRow.push(customerTypeValue);
           newRow.push(sourceDetailsValue);
-
           formattedData.push(newRow);
+        }
+
+        if (invalidCountryRows.length > 0) {
+          const previewList = invalidCountryRows.slice(0, 10).join('\n');
+          const moreHint = invalidCountryRows.length > 10 ? '\n...' : '';
+          const msg = currentLang === 'zh'
+            ? `原表格的 Country 列存在缺失或不符合标准列表的国家名称，请修改后重新上传：\n\n${previewList}${moreHint}`
+            : `Missing or non-standard country names found in your file:\n\n${previewList}${moreHint}`;
+          alert(msg);
+          return;
         }
 
         const newWorksheet = XLSX.utils.aoa_to_sheet(formattedData);
         const newWorkbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(newWorkbook, newWorksheet, 'Cleaned_Data');
 
-        const exportFileName = `O/S_${sourceDetailsValue}.xlsx`;
+        const exportFileName = `O_S_${sourceDetailsValue}.xlsx`;
         XLSX.writeFile(newWorkbook, exportFileName);
       };
 
@@ -353,3 +404,6 @@
   </script>
 </body>
 </html>
+```[cite: 1]
+
+你可以直接在 GitHub 编辑框里按 `Ctrl+A`（Mac 为 `Cmd+A`）全选并粘贴替换上述代码，然后点击 **Commit changes...** 提交即可。如果你还需要顺便加其他字段校验，随时告诉我。
