@@ -1,409 +1,455 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
+<!doctype html>
+<html lang="zh">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HubSpot Third-Party Data Cleaner / 第三方数据清洗工具</title>
-  <!-- Tailwind CSS 快速样式支持 -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- SheetJS 用于解析与生成 Excel/CSV 文件 -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HubSpot Offline Event Leads Import Tool</title>
+  <meta name="robots" content="noindex,nofollow" />
+  <style>
+    :root{
+      --bg:#f6f8fb; --card:#fff; --text:#1f2937; --muted:#6b7280;
+      --primary:#2563eb; --ok:#15803d; --warn:#b45309; --danger:#b91c1c; --border:#e5e7eb;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif}
+    .wrap{max-width:980px;margin:24px auto;padding:0 14px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px}
+    h1{margin:0 0 8px;font-size:26px}
+    h2{margin:0 0 10px;font-size:18px}
+    .muted{color:var(--muted);font-size:13px}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .col{flex:1;min-width:240px}
+    label{display:block;font-weight:600;margin:8px 0 6px}
+    input,select,button{width:100%;padding:10px;border-radius:8px;border:1px solid #d1d5db;background:#fff}
+    button{border:0;background:var(--primary);color:#fff;cursor:pointer}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px}
+    .ok{background:#dcfce7;color:#166534}
+    .warn{background:#fef3c7;color:#92400e}
+    .danger{background:#fee2e2;color:#991b1b}
+    table{width:100%;border-collapse:collapse;font-size:12px}
+    th,td{border:1px solid var(--border);padding:6px;text-align:left}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .lang button{width:auto;padding:8px 12px;background:#111827}
+    .date-row{display:flex;gap:8px}
+  </style>
 </head>
-<body class="bg-slate-50 min-h-screen p-6 text-slate-800">
-  <div class="max-w-3xl mx-auto bg-white rounded-xl shadow-md p-8 border border-slate-100 relative">
-    
-    <!-- 语言切换按钮 (Language Switcher) -->
-    <div class="absolute top-6 right-6">
-      <button onclick="setLanguage('zh')" id="btnZh" class="px-3 py-1 text-xs font-semibold rounded-l-md bg-blue-600 text-white border border-blue-600">中文</button>
-      <button onclick="setLanguage('en')" id="btnEn" class="px-3 py-1 text-xs font-semibold rounded-r-md bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200">English</button>
-    </div>
+<body>
+<div class="wrap">
 
-    <!-- 头部说明 -->
-    <h1 class="text-2xl font-bold text-slate-900 mb-2" id="uiTitle">HubSpot 数据线索导入处理工具</h1>
-    <p class="text-sm text-slate-500 mb-6" id="uiSubtitle">上传线索数据，自动校验并追加 HubSpot 必填字段，导出标准格式。</p>
-
-    <!-- 表单配置区 -->
-    <div class="space-y-5 bg-slate-50 p-5 rounded-lg border border-slate-200 mb-6">
-      
-      <!-- 1. 国家信息配置 -->
+  <div class="card">
+    <div class="topbar">
       <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1" id="uiCountryLabel">1. 国家信息 (Country/Region)</label>
-        <select id="countrySelect" class="w-full border border-slate-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
-          <option value="" id="uiCountryDefault">-- 请选择 HubSpot 标准国家名称 --</option>
-        </select>
-        <p class="text-xs text-amber-600 mt-2 flex items-center" id="uiCountryNote">
-          <svg class="w-4 h-4 mr-1 inline-block flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
-          </svg>
-          <span>提示：若文件包含多个国家，请提前在原始表格中写好 Country 或 Country/Region 列，系统将自动保留原表格国家信息。</span>
-        </p>
+        <h1 id="title"></h1>
+        <div class="muted" id="notice"></div>
       </div>
-
-      <!-- 2. Hytera Customer Type 选择区 (纯净值 + 独立下方备注) -->
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1" id="uiCustomerTypeLabel">2. Hytera Customer Type (客户类型)</label>
-        <select id="customerTypeSelect" onchange="updateCustomerTypeNote()" class="w-full border border-slate-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
-          <option value="" id="uiCustomerTypeDefault">-- 请选择客户类型 --</option>
-          <option value="Hytera Existing Customer">Hytera Existing Customer</option>
-          <option value="Potential Contact">Potential Contact</option>
-          <option value="Third Party Data Base">Third Party Data Base</option>
-        </select>
-        <!-- 下方动态提示区域 -->
-        <p class="text-xs text-slate-500 mt-1.5 hidden" id="customerTypeNote"></p>
+      <div class="lang">
+        <button id="btnZh" type="button">中文</button>
+        <button id="btnEn" type="button">EN</button>
       </div>
-
-      <!-- 3. Source Details 组合配置区 -->
-      <div>
-        <label class="block text-sm font-medium text-slate-700 mb-1" id="uiSourceLabel">3. 来源详情配置 (Source Details)</label>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <!-- 3.1 来源类型 (Source) -->
-          <div>
-            <label class="block text-xs text-slate-500 mb-1" id="uiSourceTypeLabel">来源分类 (Source)</label>
-            <select id="sourceTypeSelect" onchange="updateSourceDetailPlaceholder()" class="w-full border border-slate-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
-              <option value="Third Party Data Base">Third Party Data Base</option>
-              <option value="Name card from sales">Name card from sales</option>
-              <option value="Staff">Staff</option>
-            </select>
-          </div>
-          <!-- 3.2 具体的来源名称 -->
-          <div>
-            <label class="block text-xs text-slate-500 mb-1" id="uiSourceDetailLabel">具体来源 (Specific Source)</label>
-            <input type="text" id="platformName" placeholder="例如: ZoomInfo / Apollo" class="w-full border border-slate-300 rounded-md p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-          </div>
-        </div>
-      </div>
-
     </div>
-
-    <!-- 文件上传与处理区 -->
-    <div class="border-2 border-dashed border-slate-300 rounded-lg p-6 text-center hover:border-blue-500 transition-colors mb-6">
-      <input type="file" id="fileInput" accept=".csv, .xlsx, .xls" class="hidden" onchange="handleFileSelect(event)">
-      <label for="fileInput" class="cursor-pointer flex flex-col items-center">
-        <svg class="w-10 h-10 text-slate-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
-        <span class="text-sm font-medium text-blue-600" id="uiUploadBtn">点击上传文件</span>
-        <span class="text-xs text-slate-400 mt-1" id="uiUploadHint">支持 .csv, .xlsx, .xls 格式文件</span>
-      </label>
-      <div id="fileName" class="text-xs text-slate-600 font-semibold mt-3"></div>
-    </div>
-
-    <!-- 操作按钮 -->
-    <button onclick="processAndExport()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg text-sm transition-colors shadow-sm" id="uiExportBtn">
-      处理并导出 Excel
-    </button>
   </div>
 
-  <script>
-    const countryList = [
-      "Afghanistan", "Algeria", "Angola", "Armenia", "Australia", "Azerbaijan", "Bahrain", 
-      "Bangladesh", "Belarus", "Benin", "Bhutan", "Botswana", "Brazil", "Brunei", 
-      "Burkina faso", "Burundi", "Cambodia", "Cameroon", "Cape Verde", "Chad", "China", 
-      "Congo", "Congo(Kinshasa)", "Congo, Democratic Republic of the", "Cook Islands", 
-      "Cote d'lvoire", "Djibouti", "Egypt", "Equatorial Guinea", "Eritrea", "Eswatini", 
-      "Ethiopia", "Fiji", "France", "Gabon", "Gambia", "Georgia", "Germany", "Ghana", 
-      "Guinea", "Guinea-Bissau", "Hong Kong(China)", "India", "Indonesia", "Iran", "Iraq", 
-      "Israel", "Japan", "Jordan", "Kazakhstan", "Kenya", "Kiribati", "Kuwait", "Kyrgyzstan", 
-      "Laos", "Lebanon", "Lesotho", "Liberia", "Libya", "Macao(China)", "Madagascar", 
-      "Malawi", "Malaysia", "Maldives", "Mali", "Malta", "Marshall Islands", "Mauritania", 
-      "Mauritius", "Micronesia", "Mongolia", "Morocco", "Mozambique", "Myanmar", "Namibia", 
-      "Nauru", "Nepal", "New Zealand", "Niger", "Nigeria", "Oman", "Pakistan", "Palau", 
-      "Palestine", "Papua New Guinea", "Philippines", "Qatar", "Republic of Korea", 
-      "Reunion", "Russian Federation", "Rwanda", "Samoa", "Sao Tome and Principe", 
-      "Saudi Arabia", "Senegal", "Seychelles", "Sierra Leone", "Singapore", "Solomon Islands", 
-      "Somalia", "South Africa", "South Sudan", "Sri Lanka", "Sudan", "Syria", "Tajikistan", 
-      "Tanzania", "Thailand", "The Central African Republic", "The Republic of the Congo", 
-      "Timor-Leste", "Togo", "Tonga", "Tunisia", "Türkiye", "Turkmenistan", "Tuvalu", 
-      "Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United States", 
-      "Uzbekistan", "Vanuatu", "Vietnam", "Yemen", "Zambia", "Zimbabwe"
-    ];
+  <div class="card">
+    <h2 id="guideTitle"></h2>
+    <ul id="guideList"></ul>
+  </div>
 
-    const customerTypeNotes = {
-      zh: {
-        "Hytera Existing Customer": "备注: Dealer or Distributor or Partner",
-        "Potential Contact": "备注: Contact: not Dealer or Distributor or Partner",
-        "Third Party Data Base": ""
-      },
-      en: {
-        "Hytera Existing Customer": "Note: Dealer or Distributor or Partner",
-        "Potential Contact": "Note: Contact: not Dealer or Distributor or Partner",
-        "Third Party Data Base": ""
-      }
-    };
+  <div class="card">
+    <h2 id="uploadTitle"></h2>
+    <label id="uploadLabel" for="fileInput"></label>
+    <input id="fileInput" type="file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+    <div class="muted" id="uploadHint"></div>
+  </div>
 
-    const translations = {
-      zh: {
-        title: "HubSpot 数据线索导入处理工具",
-        subtitle: "上传线索数据，自动校验并追加 HubSpot 必填字段，导出标准格式。",
-        countryLabel: "1. 国家信息 (Country/Region)",
-        countryDefault: "-- 请选择 HubSpot 标准国家名称 --",
-        countryNote: "提示：若文件包含多个国家，请提前在原始表格中写好 Country 或 Country/Region 列，系统将自动保留原表格国家信息。",
-        customerTypeLabel: "2. Hytera Customer Type (客户类型)",
-        customerTypeDefault: "-- 请选择客户类型 --",
-        sourceLabel: "3. 来源详情配置 (Source Details)",
-        sourceTypeLabel: "来源分类 (Source)",
-        sourceDetailLabel: "具体来源 (Specific Source)",
-        uploadBtn: "点击上传文件",
-        uploadHint: "支持 .csv, .xlsx, .xls 格式文件",
-        exportBtn: "处理并导出 Excel",
-        msgSelectCountry: "请选择 HubSpot 标准国家名称，或确保上传文件内包含 Country / Country/Region 列！",
-        msgSelectCustomerType: "请选择 Hytera Customer Type！",
-        msgEnterPlatform: "请输入具体的来源名称（如平台名称/销售名称/部门名称）！",
-        msgSelectFile: "请先选择要上传的 CSV 或 Excel 文件！",
-        msgEmptyFile: "文件内容为空！",
-        selectedFilePrefix: "已选择文件: ",
-        msgUploadSuccess: "文件上传成功！\n当前文件："
-      },
-      en: {
-        title: "HubSpot Lead Data Import Processor",
-        subtitle: "Upload leads, automatically validate & append required HubSpot properties, export standardized format.",
-        countryLabel: "1. Country/Region",
-        countryDefault: "-- Select HubSpot Standard Country Name --",
-        countryNote: "Note: If your file contains multiple countries, please ensure the Country or Country/Region column is filled in your file beforehand; existing country data will be preserved.",
-        customerTypeLabel: "2. Hytera Customer Type",
-        customerTypeDefault: "-- Select Customer Type --",
-        sourceLabel: "3. Source Details Configuration",
-        sourceTypeLabel: "Source Category (Source)",
-        sourceDetailLabel: "Specific Source Detail",
-        uploadBtn: "Click to Upload File",
-        uploadHint: "Supports .csv, .xlsx, .xls formats",
-        exportBtn: "Process and Export Excel",
-        msgSelectCountry: "Please select a standard HubSpot country name, or ensure your uploaded file contains a Country or Country/Region column!",
-        msgSelectCustomerType: "Please select a Hytera Customer Type!",
-        msgEnterPlatform: "Please enter specific source details (e.g., platform name / sales name / department)!",
-        msgSelectFile: "Please select a CSV or Excel file to upload first!",
-        msgEmptyFile: "The uploaded file is empty!",
-        selectedFilePrefix: "Selected File: ",
-        msgUploadSuccess: "File uploaded successfully!\nCurrent file: "
-      }
-    };
+  <div class="card">
+    <h2 id="requiredTitle"></h2>
+    <div class="row">
+      <div class="col">
+        <label id="countryLabel"></label>
+        <select id="countrySelect"><option value="">--</option></select>
+        <div class="muted" id="countryHint"></div>
+      </div>
 
-    let currentLang = 'zh';
-    let selectedFile = null;
+      <div class="col">
+        <label id="customerTypeLabel"></label>
+        <select id="customerType">
+          <option value="">--</option>
+          <option value="Hytera Existing Customer">Hytera Existing Customer</option>
+          <option value="Potential Contact">Potential Contact</option>
+        </select>
+        <div class="muted" id="customerTypeHint"></div>
+      </div>
 
-    function initCountrySelect() {
-      const select = document.getElementById('countrySelect');
-      select.innerHTML = `<option value="">${translations[currentLang].countryDefault}</option>`;
-      countryList.forEach(country => {
-        const option = document.createElement('option');
-        option.value = country;
-        option.textContent = country;
-        select.appendChild(option);
+      <div class="col">
+        <label id="attendAtLabel"></label>
+        <div class="date-row">
+          <select id="attendYear"></select>
+          <select id="attendMonth"></select>
+          <select id="attendDay"></select>
+        </div>
+        <div class="muted" id="attendHint"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 id="eventInfoTitle"></h2>
+    <div class="row">
+      <div class="col">
+        <label id="eventCategoryLabel"></label>
+        <select id="eventCategory">
+          <option value="">--</option>
+          <option>Exhibition</option>
+          <option>Offline Activity</option>
+          <option>Sales Contact</option>
+          <option>Dealer Distributor</option>
+          <option>Promotion</option>
+          <option>Third Party Database</option>
+          <option>Staff</option>
+          <option>Online Webinar</option>
+          <option>Forum</option>
+        </select>
+      </div>
+      <div class="col">
+        <label id="eventNameLabel"></label>
+        <input id="eventName" type="text" placeholder="e.g. dealer conference" />
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 id="actionTitle"></h2>
+    <button id="btnValidate" type="button"></button>
+    <p style="margin-top:10px;"><span id="statusBadge" class="badge warn"></span></p>
+    <div id="statusMsg" class="muted"></div>
+    <p id="fileNamePreview" class="muted" style="margin-top:8px;"></p>
+    <p id="stats" class="muted"></p>
+    <button id="btnExport" type="button" disabled></button>
+    <div style="margin-top:12px;max-height:260px;overflow:auto">
+      <table id="previewTable"></table>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+(() => {
+  const i18n = {
+    zh: {
+      title: "HubSpot 线下活动线索导入工具",
+      notice: "内部使用声明 / Internal Use Notice：仅用于市场部HubSpot导入前整理；文件仅在浏览器本地处理，不上传、不保存。",
+      guideTitle: "使用指导（仅线下活动）",
+      guideList: [
+        "必须信息：Country、Hytera Customer Type、Attend at。",
+        "导出列顺序：原上传字段 + 新增必要字段（紧跟在后面）。",
+        "Attend at 使用下拉选择，避免手填错误。"
+      ],
+      uploadTitle: "1) 上传数据文件",
+      uploadLabel: "上传文件（CSV / XLSX / XLS）",
+      uploadHint: "系统读取第一个工作表（Excel）。",
+      requiredTitle: "2) 补充必填信息",
+      countryLabel: "国家（单一国家可统一补齐）",
+      countryHint: "若数据多国家且存在缺失，将阻断导出。",
+      customerTypeLabel: "客户类型（必选）",
+      customerTypeHint1: "提示：Dealer or Distributor or Partner（仅提示）",
+      customerTypeHint2: "提示：not Dealer or Distributor or Partner（仅提示）",
+      attendAtLabel: "Attend at（下拉选择）",
+      attendHint: "格式自动生成：YYYY/MM/DD",
+      eventInfoTitle: "3) 活动信息（用于文件命名）",
+      eventCategoryLabel: "活动类型（必选）",
+      eventNameLabel: "活动名称（必填）",
+      actionTitle: "4) 校验并导出",
+      validateBtn: "开始校验",
+      exportBtn: "导出 CSV",
+      blocked: "未通过",
+      ready: "可导出",
+      errFile: "请先上传文件。",
+      errFormat: "仅支持 CSV / XLSX / XLS。",
+      errCustomerType: "请选择客户类型。",
+      errDate: "请完整选择 Attend at 年/月/日。",
+      errCategory: "请选择活动类型。",
+      errEventName: "请填写活动名称。",
+      errCountryNeedSelect: "存在国家缺失，请先选择一个国家后再校验。",
+      errCountryMulti: "检测到多国家且有缺失，请线下逐条补齐国家后重传。",
+      errRequiredStillMissing: "仍有必填项缺失，无法导出。",
+      okPass: "校验通过，可导出。",
+      stats: (t,v,e) => `总行数: ${t} ｜ 可上传: ${v} ｜ 错误: ${e}`,
+      filePreview: "导出文件名预览："
+    },
+    en: {
+      title: "HubSpot Offline Event Leads Import Tool",
+      notice: "Internal Use Notice: local processing only, no upload/storage.",
+      guideTitle: "Guide",
+      guideList: [
+        "Required fields: Country, Hytera Customer Type, Attend at.",
+        "Export order: original uploaded columns + required fields appended at the end.",
+        "Attend at uses dropdowns to avoid manual format errors."
+      ],
+      uploadTitle: "1) Upload file",
+      uploadLabel: "Upload (CSV / XLSX / XLS)",
+      uploadHint: "For Excel, first sheet only.",
+      requiredTitle: "2) Required info",
+      countryLabel: "Country (single-country global fill)",
+      countryHint: "If multi-country + missing country, export is blocked.",
+      customerTypeLabel: "Customer Type (required)",
+      customerTypeHint1: "Hint: Dealer or Distributor or Partner",
+      customerTypeHint2: "Hint: not Dealer or Distributor or Partner",
+      attendAtLabel: "Attend at (dropdown)",
+      attendHint: "Auto format: YYYY/MM/DD",
+      eventInfoTitle: "3) Event info (file naming)",
+      eventCategoryLabel: "Event Type (required)",
+      eventNameLabel: "Event Name (required)",
+      actionTitle: "4) Validate & Export",
+      validateBtn: "Validate",
+      exportBtn: "Export CSV",
+      blocked: "Blocked",
+      ready: "Ready",
+      errFile: "Please upload a file first.",
+      errFormat: "Only CSV / XLSX / XLS are supported.",
+      errCustomerType: "Please select Customer Type.",
+      errDate: "Please select complete Attend at year/month/day.",
+      errCategory: "Please select Event Type.",
+      errEventName: "Please input Event Name.",
+      errCountryNeedSelect: "Country missing. Please select one country and validate again.",
+      errCountryMulti: "Multi-country + missing country detected. Please fill country row-by-row offline and re-upload.",
+      errRequiredStillMissing: "Required fields still missing. Export blocked.",
+      okPass: "Validation passed. Ready to export.",
+      stats: (t,v,e) => `Total: ${t} | Valid: ${v} | Error: ${e}`,
+      filePreview: "Filename preview: "
+    }
+  };
+
+  const countries = ["Uzbekistan","Ukraine","Tajikistan","Mongolia","Kyrgyzstan","Kazakhstan","Afghanistan","Georgia","Yemen","United Arab Emirates","Sierra Leone","Saudi Arabia","Qatar","Oman","Liberia","Kuwait","Iraq","Eritrea","Bahrain","Tanzania","Lebanon","Jordan","Vietnam","Singapore","Myanmar","New Zealand","India","Australia","Papua New Guinea","Macao(China)","Hong Kong(China)","Uganda","Türkiye","Somalia","Seychelles","Rwanda","Nigeria","Libya","Kenya","Ethiopia","Egypt","Djibouti","Azerbaijan","Sudan","South Sudan","Iran","Syria","Sri Lanka","Pakistan","Maldives","Malaysia","Bangladesh","Timor-Leste","Zimbabwe","Zambia","South Africa","Namibia","Mozambique","Mauritius","Malawi","Eswatini","Botswana","Angola","Lesotho","The Central African Republic","Guinea","Togo","Gambia","Sao Tome and Principe","Guinea-Bissau","Reunion","Tunisia","Senegal","Morocco","Mauritania","Madagascar","Israel","Cote d'lvoire","Cameroon","Burkina faso","Benin","Algeria","Burundi","Thailand","Philippines","Nauru","Micronesia","Kiribati","Palau","Marshall Islands","Cook Islands","Vanuatu","Samoa","Indonesia","Cambodia","Taiwan(China)","Nepal","Republic of Korea","Japan","Palestine","Laos","Equatorial Guinea","Mali","Niger","Cape Verde","Tonga","Tuvalu","Bhutan","Solomon Islands","Congo","Ghana","Gabon","Fiji","Congo, Democratic Republic of the","Chad","Brunei","Congo(Kinshasa)","Belarus","Russian Federation","Turkmenistan","Armenia","Malta","The Republic of the Congo"];
+  const headerMap = { "country":"Country","Country":"Country","国家":"Country","email":"Email","Email":"Email","邮箱":"Email","邮箱地址":"Email" };
+
+  let lang = "zh", rows = [], originalHeaders = [], canExport = false, lastFilename = "";
+  const el = id => document.getElementById(id);
+  const T = () => i18n[lang];
+
+  function initCountryAndDate(){
+    const csel = el("countrySelect");
+    [...new Set(countries)].sort((a,b)=>a.localeCompare(b)).forEach(c=>{
+      const o=document.createElement("option"); o.value=c; o.textContent=c; csel.appendChild(o);
+    });
+
+    const y = el("attendYear"), m = el("attendMonth"), d = el("attendDay");
+    y.innerHTML = '<option value="">YYYY</option>';
+    m.innerHTML = '<option value="">MM</option>';
+    d.innerHTML = '<option value="">DD</option>';
+
+    for(let yy=2026; yy<=2046; yy++){
+      const o=document.createElement("option"); o.value=String(yy); o.textContent=String(yy); y.appendChild(o);
+    }
+    for(let mm=1; mm<=12; mm++){
+      const v=String(mm).padStart(2,"0");
+      const o=document.createElement("option"); o.value=v; o.textContent=v; m.appendChild(o);
+    }
+    for(let dd=1; dd<=31; dd++){
+      const v=String(dd).padStart(2,"0");
+      const o=document.createElement("option"); o.value=v; o.textContent=v; d.appendChild(o);
+    }
+  }
+
+  function applyLang(){
+    const t = T();
+    el("title").textContent = t.title; el("notice").textContent = t.notice;
+    el("guideTitle").textContent = t.guideTitle;
+    el("guideList").innerHTML = t.guideList.map(x=>`<li>${x}</li>`).join("");
+    el("uploadTitle").textContent=t.uploadTitle; el("uploadLabel").textContent=t.uploadLabel; el("uploadHint").textContent=t.uploadHint;
+    el("requiredTitle").textContent=t.requiredTitle; el("countryLabel").textContent=t.countryLabel; el("countryHint").textContent=t.countryHint;
+    el("customerTypeLabel").textContent=t.customerTypeLabel; el("attendAtLabel").textContent=t.attendAtLabel; el("attendHint").textContent=t.attendHint;
+    el("eventInfoTitle").textContent=t.eventInfoTitle; el("eventCategoryLabel").textContent=t.eventCategoryLabel; el("eventNameLabel").textContent=t.eventNameLabel;
+    el("actionTitle").textContent=t.actionTitle; el("btnValidate").textContent=t.validateBtn; el("btnExport").textContent=t.exportBtn;
+    refreshCustomerHint();
+  }
+
+  function refreshCustomerHint(){
+    const t=T(), v=el("customerType").value;
+    el("customerTypeHint").textContent = v==="Hytera Existing Customer" ? t.customerTypeHint1 : v==="Potential Contact" ? t.customerTypeHint2 : "";
+  }
+
+  function splitCSVLine(line){
+    const out=[]; let cur="", q=false;
+    for(let i=0;i<line.length;i++){
+      const ch=line[i];
+      if(ch === '"'){ if(q && line[i+1] === '"'){ cur+='"'; i++; } else q=!q; }
+      else if(ch === "," && !q){ out.push(cur); cur=""; }
+      else cur+=ch;
+    }
+    out.push(cur); return out.map(v=>v.trim());
+  }
+
+  function parseCSV(text){
+    const lines=text.replace(/\r/g,"").split("\n").filter(Boolean);
+    if(!lines.length) return {headers:[], rows:[]};
+
+    const rawHeaders=splitCSVLine(lines[0]);
+    const headerIndexes = [];
+    const mappedHeaders = [];
+    rawHeaders.forEach((h, idx) => {
+      const hh = String(h ?? "").trim();
+      if (!hh) return;
+      headerIndexes.push(idx);
+      mappedHeaders.push(headerMap[hh] || hh);
+    });
+
+    const data=[];
+    for(let i=1;i<lines.length;i++){
+      const cols=splitCSVLine(lines[i]), obj={};
+      mappedHeaders.forEach((h, j)=>{
+        const originalIdx = headerIndexes[j];
+        obj[h]=cols[originalIdx]??"";
       });
+      data.push(obj);
+    }
+    return {headers:mappedHeaders, rows:data};
+  }
+
+  function parseExcel(buffer){
+    const wb=XLSX.read(buffer,{type:"array"});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:""});
+    if(!aoa.length) return {headers:[],rows:[]};
+
+    const rawHeaders=aoa[0].map(h=>String(h??"").trim());
+    const headerIndexes = [];
+    const mappedHeaders = [];
+    rawHeaders.forEach((h, idx) => {
+      if (!h) return;
+      headerIndexes.push(idx);
+      mappedHeaders.push(headerMap[h] || h);
+    });
+
+    const data=[];
+    for(let i=1;i<aoa.length;i++){
+      const row=aoa[i], obj={};
+      mappedHeaders.forEach((h, j)=>{
+        const originalIdx = headerIndexes[j];
+        obj[h]=row[originalIdx]??"";
+      });
+      data.push(obj);
+    }
+    return {headers:mappedHeaders, rows:data};
+  }
+
+  async function readFile(file){
+    const name=(file.name||"").toLowerCase();
+    if(name.endsWith(".csv")) return parseCSV(await file.text());
+    if(name.endsWith(".xlsx") || name.endsWith(".xls")) return parseExcel(await file.arrayBuffer());
+    throw new Error("unsupported");
+  }
+
+  function getAttendAt(){
+    const y=el("attendYear").value, m=el("attendMonth").value, d=el("attendDay").value;
+    if(!y || !m || !d) return "";
+    return `${y}/${m}/${d}`;
+  }
+
+  function setStatus(type,msg){
+    const t=T(), b=el("statusBadge");
+    b.className = type==="ok" ? "badge ok" : type==="danger" ? "badge danger" : "badge warn";
+    b.textContent = type==="ok" ? t.ready : t.blocked;
+    el("statusMsg").textContent = msg || "";
+  }
+
+  function buildOutputHeaders(){
+    const out=[...originalHeaders];
+    if(!out.includes("Hytera Customer Type")) out.push("Hytera Customer Type");
+    if(!out.includes("Attend at")) out.push("Attend at");
+    if(!out.includes("Country")) out.push("Country");
+    return out.filter(h=>h!=="lead_source" && h!=="event_name" && h!=="customer_type");
+  }
+
+  function renderPreview(data){
+    const headers=buildOutputHeaders();
+    let html="<thead><tr>"+headers.map(h=>`<th>${h}</th>`).join("")+"</tr></thead><tbody>";
+    data.slice(0,20).forEach(r=>{ html+="<tr>"+headers.map(h=>`<td>${r[h]??""}</td>`).join("")+"</tr>"; });
+    html+="</tbody>"; el("previewTable").innerHTML=html;
+  }
+
+  async function validateAll(){
+    const t=T(); canExport=false; el("btnExport").disabled=true;
+    el("fileNamePreview").textContent=""; el("stats").textContent="";
+
+    const file=el("fileInput").files[0];
+    if(!file){ setStatus("danger",t.errFile); return; }
+
+    const lower=(file.name||"").toLowerCase();
+    if(!(lower.endsWith(".csv")||lower.endsWith(".xlsx")||lower.endsWith(".xls"))){ setStatus("danger",t.errFormat); return; }
+
+    const customerType=el("customerType").value;
+    const attendAt=getAttendAt();
+    const selectedCountry=el("countrySelect").value;
+    const eventCategory=el("eventCategory").value;
+    const eventName=el("eventName").value.trim();
+
+    if(!customerType){ setStatus("danger",t.errCustomerType); return; }
+    if(!attendAt){ setStatus("danger",t.errDate); return; }
+    if(!eventCategory){ setStatus("danger",t.errCategory); return; }
+    if(!eventName){ setStatus("danger",t.errEventName); return; }
+
+    let parsed;
+    try{ parsed=await readFile(file); }catch{ setStatus("danger",t.errFormat); return; }
+
+    originalHeaders=parsed.headers; rows=parsed.rows;
+
+    const existingCountries=new Set(rows.map(r=>String(r["Country"]??"").trim()).filter(Boolean));
+    const hasMissingCountry=rows.some(r=>!String(r["Country"]??"").trim());
+
+    if(existingCountries.size>1 && hasMissingCountry){ setStatus("danger",t.errCountryMulti); return; }
+    if(hasMissingCountry){
+      if(!selectedCountry){ setStatus("danger",t.errCountryNeedSelect); return; }
+      rows.forEach(r=>{ if(!String(r["Country"]??"").trim()) r["Country"]=selectedCountry; });
     }
 
-    // 更新 Customer Type 的独立备注文本
-    function updateCustomerTypeNote() {
-      const val = document.getElementById('customerTypeSelect').value;
-      const noteElem = document.getElementById('customerTypeNote');
-      const noteText = customerTypeNotes[currentLang][val];
+    rows.forEach(r=>{
+      r["Hytera Customer Type"]=customerType;
+      r["Attend at"]=attendAt;
+    });
 
-      if (noteText) {
-        noteElem.innerText = noteText;
-        noteElem.classList.remove('hidden');
-      } else {
-        noteElem.innerText = '';
-        noteElem.classList.add('hidden');
-      }
-    }
+    const invalid=rows.filter(r =>
+      !String(r["Country"]??"").trim() ||
+      !String(r["Hytera Customer Type"]??"").trim() ||
+      !String(r["Attend at"]??"").trim()
+    );
 
-    function updateSourceDetailPlaceholder() {
-      const sourceType = document.getElementById('sourceTypeSelect').value;
-      const input = document.getElementById('platformName');
-      
-      if (sourceType === 'Third Party Data Base') {
-        input.placeholder = currentLang === 'zh' ? '例如: ZoomInfo / Apollo' : 'e.g., ZoomInfo / Apollo';
-      } else if (sourceType === 'Name card from sales') {
-        input.placeholder = currentLang === 'zh' ? '例如: 张三 / Sales Name' : 'e.g., John Doe (Sales Name)';
-      } else if (sourceType === 'Staff') {
-        input.placeholder = currentLang === 'zh' ? '例如: 市场部 / HR Team' : 'e.g., Marketing / HR Team';
-      }
-    }
+    const total=rows.length, err=invalid.length, ok=total-err;
+    if(err>0){ setStatus("danger",t.errRequiredStillMissing); el("stats").textContent=t.stats(total,ok,err); renderPreview(rows); return; }
 
-    function setLanguage(lang) {
-      currentLang = lang;
-      const t = translations[lang];
+    const safe=s=>s.replace(/[\\/:*?"<>|]+/g,"-").trim();
+    lastFilename=`${safe(eventCategory)}_${safe(eventName)}.csv`;
 
-      document.getElementById('uiTitle').innerText = t.title;
-      document.getElementById('uiSubtitle').innerText = t.subtitle;
-      document.getElementById('uiCountryLabel').innerText = t.countryLabel;
-      document.querySelector('#uiCountryNote span').innerText = t.countryNote;
-      document.getElementById('uiCustomerTypeLabel').innerText = t.customerTypeLabel;
-      document.getElementById('uiCustomerTypeDefault').innerText = t.customerTypeDefault;
-      document.getElementById('uiSourceLabel').innerText = t.sourceLabel;
-      document.getElementById('uiSourceTypeLabel').innerText = t.sourceTypeLabel;
-      document.getElementById('uiSourceDetailLabel').innerText = t.sourceDetailLabel;
-      document.getElementById('uiUploadBtn').innerText = t.uploadBtn;
-      document.getElementById('uiUploadHint').innerText = t.uploadHint;
-      document.getElementById('uiExportBtn').innerText = t.exportBtn;
+    setStatus("ok",t.okPass);
+    el("fileNamePreview").textContent=t.filePreview+lastFilename;
+    el("stats").textContent=t.stats(total,ok,err);
+    renderPreview(rows);
 
-      if (lang === 'zh') {
-        document.getElementById('btnZh').className = "px-3 py-1 text-xs font-semibold rounded-l-md bg-blue-600 text-white border border-blue-600";
-        document.getElementById('btnEn').className = "px-3 py-1 text-xs font-semibold rounded-r-md bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200";
-      } else {
-        document.getElementById('btnZh').className = "px-3 py-1 text-xs font-semibold rounded-l-md bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200";
-        document.getElementById('btnEn').className = "px-3 py-1 text-xs font-semibold rounded-r-md bg-blue-600 text-white border border-blue-600";
-      }
+    canExport=true; el("btnExport").disabled=false;
+  }
 
-      initCountrySelect();
-      updateCustomerTypeNote();
-      updateSourceDetailPlaceholder();
+  function exportCSV(){
+    if(!canExport) return;
+    const headers=buildOutputHeaders();
+    const esc=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+    const lines=[headers.join(",")];
+    rows.forEach(r=>lines.push(headers.map(h=>esc(r[h])).join(",")));
+    const blob=new Blob(["\uFEFF"+lines.join("\n")],{type:"text/csv;charset=utf-8;"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob); a.download=lastFilename||"offline_event_export.csv"; a.click();
+    URL.revokeObjectURL(a.href);
+  }
 
-      if (selectedFile) {
-        document.getElementById('fileName').innerText = `${t.selectedFilePrefix}${selectedFile.name}`;
-      }
-    }
+  el("btnZh").addEventListener("click",()=>{lang="zh";applyLang();});
+  el("btnEn").addEventListener("click",()=>{lang="en";applyLang();});
+  el("customerType").addEventListener("change",refreshCustomerHint);
+  el("btnValidate").addEventListener("click",validateAll);
+  el("btnExport").addEventListener("click",exportCSV);
 
-    function handleFileSelect(event) {
-      selectedFile = event.target.files[0];
-      if (selectedFile) {
-        const t = translations[currentLang];
-        document.getElementById('fileName').innerHTML = `<span class="text-green-600 font-bold">✔</span> ${t.selectedFilePrefix}${selectedFile.name}`;
-        alert(`${t.msgUploadSuccess}${selectedFile.name}`);
-      }
-    }
-
-    function processAndExport() {
-      const t = translations[currentLang];
-      const countrySelect = document.getElementById('countrySelect').value;
-      const customerTypeSelect = document.getElementById('customerTypeSelect').value;
-      const sourceType = document.getElementById('sourceTypeSelect').value;
-      const platformName = document.getElementById('platformName').value.trim();
-
-      if (!customerTypeSelect) {
-        alert(t.msgSelectCustomerType);
-        return;
-      }
-
-      if (!platformName) {
-        alert(t.msgEnterPlatform);
-        return;
-      }
-
-      if (!selectedFile) {
-        alert(t.msgSelectFile);
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const data = new Uint8Array(e.target.result);
-        const workbook = XLSX.read(data, { type: 'array' });
-        
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const sheetData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-
-        if (sheetData.length === 0) {
-          alert(t.msgEmptyFile);
-          return;
-        }
-
-        // 1. 找到第一个非空行作为表头，避免第一行为空行导致误判
-        const headerRowIndex = sheetData.findIndex(
-          row => Array.isArray(row) && row.some(cell => String(cell ?? '').trim() !== '')
-        );
-        if (headerRowIndex === -1) {
-          alert(t.msgEmptyFile);
-          return;
-        }
-
-        const originalHeaders = [...sheetData[headerRowIndex]];
-
-        // 2. 兼容 country、Country/Region 等常见列名
-        const validCountryHeaders = [
-          'country',
-          'country/region',
-          'country / region',
-          'country region',
-          '国家'
-        ];
-        const countryColIndex = originalHeaders.findIndex(h =>
-          validCountryHeaders.includes(String(h ?? '').trim().toLowerCase())
-        );
-        const hasCountryInFile = countryColIndex !== -1;
-
-        if (!hasCountryInFile && !countrySelect) {
-          alert(t.msgSelectCountry);
-          return;
-        }
-
-        // 若原表已有国家列，将表头统一规范为标准的 Country
-        if (hasCountryInFile) {
-          originalHeaders[countryColIndex] = 'Country';
-        }
-
-        const newHeaders = [];
-        if (!hasCountryInFile) {
-          newHeaders.push('Country');
-        }
-        newHeaders.push('Hytera Customer Type', 'Source details');
-
-        const finalHeaders = [...originalHeaders, ...newHeaders];
-        const formattedData = [finalHeaders];
-
-        const customerTypeValue = customerTypeSelect;
-        const sourceDetailsValue = `${sourceType}_${platformName}`;
-        const invalidCountryRows = [];
-
-        // 3. 逐行处理数据，并检查原表国家列是否缺失或不符合标准列表
-        for (let i = headerRowIndex + 1; i < sheetData.length; i++) {
-          const row = sheetData[i];
-          if (!Array.isArray(row) || row.every(cell => String(cell ?? '').trim() === '')) {
-            continue;
-          }
-
-          const newRow = [...row];
-          while (newRow.length < originalHeaders.length) {
-            newRow.push('');
-          }
-
-          if (hasCountryInFile) {
-            const rawCountry = String(newRow[countryColIndex] ?? '').trim();
-            const matchedCountry = countryList.find(
-              c => c.toLowerCase() === rawCountry.toLowerCase()
-            );
-
-            if (!rawCountry || !matchedCountry) {
-              invalidCountryRows.push(`第 ${i + 1} 行: "${rawCountry || '空值'}"`);
-            } else {
-              newRow[countryColIndex] = matchedCountry;
-            }
-          } else {
-            newRow.push(countrySelect);
-          }
-
-          newRow.push(customerTypeValue);
-          newRow.push(sourceDetailsValue);
-          formattedData.push(newRow);
-        }
-
-        if (invalidCountryRows.length > 0) {
-          const previewList = invalidCountryRows.slice(0, 10).join('\n');
-          const moreHint = invalidCountryRows.length > 10 ? '\n...' : '';
-          const msg = currentLang === 'zh'
-            ? `原表格的 Country 列存在缺失或不符合标准列表的国家名称，请修改后重新上传：\n\n${previewList}${moreHint}`
-            : `Missing or non-standard country names found in your file:\n\n${previewList}${moreHint}`;
-          alert(msg);
-          return;
-        }
-
-        const newWorksheet = XLSX.utils.aoa_to_sheet(formattedData);
-        const newWorkbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(newWorkbook, newWorksheet, 'Cleaned_Data');
-
-        const exportFileName = `O_S_${sourceDetailsValue}.xlsx`;
-        XLSX.writeFile(newWorkbook, exportFileName);
-      };
-
-      reader.readAsArrayBuffer(selectedFile);
-    }
-
-    window.onload = function() {
-      initCountrySelect();
-      updateSourceDetailPlaceholder();
-    };
-  </script>
+  initCountryAndDate();
+  applyLang();
+})();
+</script>
 </body>
 </html>
-```[cite: 1]
-
-你可以直接在 GitHub 编辑框里按 `Ctrl+A`（Mac 为 `Cmd+A`）全选并粘贴替换上述代码，然后点击 **Commit changes...** 提交即可。如果你还需要顺便加其他字段校验，随时告诉我。
